@@ -1,0 +1,63 @@
+​import serial
+import time
+from gpiozero import Button
+from signal import pause
+
+SERIAL_PORT = "/dev/ttyUSB2"
+BAUD_RATE = 115200
+TELEFOONNUMMER = "+31613924358"
+
+def get_gps_location (ser):
+    """Vraagt de huidige GNSS Co''ordinaten op"""
+    ser.write(b'AT+CGNSS=1\r\n')
+    time.sleep(1)
+
+    ser.reset_input_buffer()
+
+    ser.write(b'AT+CGNSSINFO\r\n')
+    time.sleep(2)
+
+  if ser.in_waiting > 0:
+        response = ser.read(ser.in_waiting).decode('utf-8', errors = 'ignore')
+        print(f"Module zegt: {response}")
+        if "+CGNSSINFO:" in response:
+            onderdelen = response.split("+CGNSSINFO:")
+            loc_data = onderdelen[1].split('r')[0].strip()
+            if loc_data.startswith(",,,,,,,,"):
+                return "Locatie onbekend"
+            return loc_data
+    return "Geen antwoord"
+
+def verstuur_sms():
+    print("Knop ingedrukt")
+    try:
+        ser = serial.Serial(SERIAL_PORT, BAUD_RATE, timeout = 5)
+
+        locatie = get_gps_location(ser)
+        bericht_met_locatie = f"Help! Er is een noodgeval, ik ben in gevaar. Mijn locatie: {locatie}"
+
+  ser.write(b'AT\r\n')
+        time.sleep(0.5)
+        ser.write(b'AT+CMGF=1\r\n')
+        time.sleep(0.5)
+        cmd = f'AT+CMGS = "{TELEFOONNUMMER}" \r\n'
+        ser.write(cmd.encode())
+        time.sleep(0.5)
+        ser.write(bericht_met_locatie.encode() + b"\x1a")
+        time.sleep(2)
+        print("SMS succesvol verzonden")
+        ser.close()
+    except Exception as e:
+        Print(f"Fout bij verzenden: {e}")
+Knop_A = Button(17)
+Knop_B = Button(27)
+Knop_C = Button(22)
+Knop_D = Button(23)
+
+Knop_A.when_pressed = lambda: verstuur_sms()
+Knop_B.when_pressed = lambda: verstuur_sms()
+Knop_C.when_pressed = lambda: verstuur_sms()
+Knop_D.when_pressed = lambda: verstuur_sms()
+
+Print("Systeem is actief")
+pause()
